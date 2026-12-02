@@ -1,4 +1,20 @@
-video {
+video:not(article video) {
+  display: none !important;
+}
+
+article video {
+  visibility: hidden !important;
+}
+
+/* Keep the feed's scroll geometry after the player is removed. */
+article.igplus-skipped-video {
+  box-sizing: border-box;
+  min-height: var(--igplus-video-height);
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+article.igplus-collapse-video {
   display: none !important;
 }
 

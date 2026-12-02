@@ -237,27 +237,88 @@
       }
     }
 
+    let stopVideoScrolling;
     function disableVideos(state) {
       clearInterval(interval6);
+      stopVideoScrolling?.();
       setOrRemoveStylesOfItem("/assets/graphs/block_videos.css", state, "block_videos");
-      function redirect() {
-        if (state) {
-          const posts = document.querySelectorAll("article");
-          posts.forEach((article) => {
-            const videoTag = article.querySelector("video");
-            if (videoTag) {
-              article.classList.add("video");
-              videoTag.remove();
+      if (!state) return;
+
+      const skipped = "igplus-skipped-video";
+      let lastScroll = window.scrollY;
+      let frame = 0;
+      let initialFeed = true;
+
+      function skipVideos(down) {
+        if (location.pathname !== "/" || document.querySelector('[role="dialog"]')) return;
+        const tail = document.querySelectorAll("article.igplus-skipped-video:not(.igplus-collapse-video)");
+        if (!tail.length) return;
+        const top = tail[0].getBoundingClientRect().top;
+        const bottom = tail[tail.length - 1].getBoundingClientRect().bottom;
+        const readingLine = Math.min(80, window.innerHeight / 4);
+        if (top > readingLine || bottom <= readingLine) return;
+        const distance = down ? bottom - readingLine : top - window.innerHeight;
+        window.scrollBy({ top: distance, behavior: "instant" });
+        lastScroll = window.scrollY;
+      }
+
+      function onScroll() {
+        if (frame) return;
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          const position = window.scrollY;
+          if (position === lastScroll) return;
+          const down = position > lastScroll;
+          lastScroll = position;
+          skipVideos(down);
+        });
+      }
+
+      function blockPlayers() {
+        const homeFeed = location.pathname === "/";
+        for (const player of document.querySelectorAll("article video")) {
+          const post = player.closest("article");
+          if (homeFeed && !post.closest('[role="dialog"]')) {
+            if (!post.classList.contains(skipped)) {
+              const height = post.getBoundingClientRect().height;
+              post.style.setProperty("--igplus-video-height", height + "px");
+              post.classList.add(skipped);
             }
-          });
+          } else {
+            post.classList.add("video");
+          }
+          player.remove();
+        }
+        if (homeFeed) {
+          // Keep only the trailing run in the layout so Instagram can load past it.
+          // Once another post arrives, the blocked cards above it can close up.
+          const posts = document.querySelectorAll("article");
+          let hasFollowingPost = false;
+          for (let i = posts.length - 1; i >= 0; i--) {
+            const post = posts[i];
+            if (post.closest('[role="dialog"]')) continue;
+            if (post.classList.contains(skipped)) {
+              post.classList.toggle("igplus-collapse-video", hasFollowingPost);
+            } else if (!hasFollowingPost && post.getClientRects().length) {
+              hasFollowingPost = true;
+            }
+          }
+        } else {
+          initialFeed = true;
+        }
+        if (homeFeed && initialFeed && document.querySelector("article")) {
+          initialFeed = false;
+          skipVideos(true);
         }
       }
-      if (state) {
-        interval6 = setInterval(redirect, 300);
-      } else {
-        // window.location.href = "/";
-        clearInterval(interval6);
-      }
+
+      window.addEventListener("scroll", onScroll, { passive: true });
+      stopVideoScrolling = () => {
+        window.removeEventListener("scroll", onScroll);
+        cancelAnimationFrame(frame);
+        stopVideoScrolling = undefined;
+      };
+      interval6 = setInterval(blockPlayers, 300);
     }
 
 
