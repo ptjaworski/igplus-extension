@@ -251,23 +251,15 @@
 
       function skipVideos(down) {
         if (location.pathname !== "/" || document.querySelector('[role="dialog"]')) return;
-        const posts = document.querySelectorAll("article");
-        // Start skipping when the video reaches the reading area below the header.
+        const tail = document.querySelectorAll("article.igplus-skipped-video:not(.igplus-collapse-video)");
+        if (!tail.length) return;
+        const top = tail[0].getBoundingClientRect().top;
+        const bottom = tail[tail.length - 1].getBoundingClientRect().bottom;
         const readingLine = Math.min(80, window.innerHeight / 4);
-        for (let i = 0; i < posts.length; i++) {
-          if (!posts[i].classList.contains(skipped)) continue;
-          let bounds = posts[i].getBoundingClientRect();
-          if (bounds.top > readingLine || bounds.bottom <= readingLine) continue;
-          const step = down ? 1 : -1;
-          while (posts[i + step]?.classList.contains(skipped)) {
-            i += step;
-            bounds = posts[i].getBoundingClientRect();
-          }
-          const distance = down ? bounds.bottom - readingLine : bounds.top - window.innerHeight;
-          window.scrollBy({ top: distance, behavior: "instant" });
-          lastScroll = window.scrollY;
-          break;
-        }
+        if (top > readingLine || bottom <= readingLine) return;
+        const distance = down ? bottom - readingLine : top - window.innerHeight;
+        window.scrollBy({ top: distance, behavior: "instant" });
+        lastScroll = window.scrollY;
       }
 
       function onScroll() {
@@ -297,7 +289,23 @@
           }
           player.remove();
         }
-        if (!homeFeed) initialFeed = true;
+        if (homeFeed) {
+          // Keep only the trailing run in the layout so Instagram can load past it.
+          // Once another post arrives, the blocked cards above it can close up.
+          const posts = document.querySelectorAll("article");
+          let hasFollowingPost = false;
+          for (let i = posts.length - 1; i >= 0; i--) {
+            const post = posts[i];
+            if (post.closest('[role="dialog"]')) continue;
+            if (post.classList.contains(skipped)) {
+              post.classList.toggle("igplus-collapse-video", hasFollowingPost);
+            } else if (!hasFollowingPost && post.getClientRects().length) {
+              hasFollowingPost = true;
+            }
+          }
+        } else {
+          initialFeed = true;
+        }
         if (homeFeed && initialFeed && document.querySelector("article")) {
           initialFeed = false;
           skipVideos(true);

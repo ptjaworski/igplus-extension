@@ -14,6 +14,10 @@ article.igplus-skipped-video {
   pointer-events: none !important;
 }
 
+article.igplus-collapse-video {
+  display: none !important;
+}
+
 article.video {
   position: relative;
   overflow: hidden;
